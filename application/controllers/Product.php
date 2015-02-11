@@ -24,7 +24,6 @@ class Product extends CI_Controller {
             $data['json_fetch_link'] = URL_X . 'Product/index_json?product_category_id=' . $category_id;
             $data['addButtonLabel'] = "Add a product to catalogue";
             $data['add_link'] = URL_X . "Product/add_new";
-            
         } elseif ($this->input->get('seller_id')) {
             $seller_id = $this->input->get('seller_id');
             $this->load->model('seller_model');
@@ -37,7 +36,7 @@ class Product extends CI_Controller {
             $data['json_fetch_link'] = URL_X . 'Product/get_products_from_this_seller?seller_id=' . $seller_id;
             $data['addButtonLabel'] = "Attach a product to this seller";
             $data['add_link'] = URL_X . "Product/add_new";
-            $data['detach_link'] = URL_X.'Product_seller_mapping/delete_a_mapping/';
+            $data['detach_link'] = URL_X . 'Product_seller_mapping/delete_a_mapping/';
         } else {
             $data['label'] = "All products";
             $data['json_fetch_link'] = URL_X . 'Product/index_json';
@@ -53,6 +52,38 @@ class Product extends CI_Controller {
         $this->load->view("template/header");
         $this->load->view("product/list_all_products", $data);
         $this->load->view("template/footer");
+    }
+
+    public function single_product($product_id) {
+        $this->load->model('product_model');
+        $p = $this->product_model->get_one_product_joined($product_id);
+        $p = $p[0];
+
+        //Data for panel-1
+        $data['id'] = $p->id;
+        $data['product_name'] = $p->product_name;
+        $data['category'] = $p->product_category;
+        $data['brand'] = $p->product_brand;
+        $data['description'] = $p->product_description;
+
+        $data['product_edit_link'] = site_url('Product/edit/' . $product_id);
+        $data['product_delete_link'] = site_url('Product/delete/' . $product_id);
+
+        //data for panel-2
+        $data['sellers_count'] = $this->product_model->count_my_sellers($product_id);
+        $data['best_rate'] = $this->product_model->my_best_rate($product_id);
+        $data['best_seller'] = $this->product_model->my_best_seller($product_id);
+        $data['stock'] =  $p->stock;
+        $data['do_stock_zero_link'] = site_url('Product/DoStockZero/'.$p->id);
+
+        $this->load->view("template/header");
+        $this->load->view("product/single_product", $data);
+        $this->load->view("template/footer");
+    }
+    public function DoStockZero($product_id){
+        $this->load->model('product_model');
+        $this->product_model->update_my_stock($product_id,0);
+        redirect('Product/single_product/'.$product_id);
     }
 
     public function index_json() {
@@ -118,7 +149,8 @@ class Product extends CI_Controller {
 
             $this->product_model->insert($this->input->post("product_name"), $this->input->post("product_brand"), $this->input->post("product_category"), $this->input->post("product_description")
             );
-            $this->index();
+            
+            redirect('Product/add_new');
         } else {
             $this->load->model("product_category_model");
             $data['categories'] = $this->product_category_model->get_all_entries();
@@ -132,7 +164,7 @@ class Product extends CI_Controller {
         if ($this->input->post('id')) {
             $this->load->model("product_model");
             $this->product_model->delete($this->input->post('id'));
-            $this->index();
+            redirect('Product');
         } else {
             $this->load->model("product_model");
             $data['product'] = $this->product_model->get_one_product($id);
@@ -155,9 +187,14 @@ class Product extends CI_Controller {
         } else if ($this->input->post('product_name')) {
             $this->load->model("product_model");
 
-            $this->product_model->edit($this->input->post("id"), $this->input->post("product_name"), $this->input->post("product_brand"), $this->input->post("product_category"), $this->input->post("product_description")
+            $this->product_model->edit($this->input->post("id"),
+                    $this->input->post("product_name"),
+                    $this->input->post("product_brand"), 
+                    $this->input->post("product_category"), 
+                    $this->input->post("product_description"),
+                    $this->input->post('stock')
             );
-            $this->index();
+           redirect('Product');
         } else {
             $this->load->model("product_category_model");
             $data['categories'] = $this->product_category_model->get_all_entries();
